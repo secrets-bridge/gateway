@@ -528,6 +528,14 @@ func (r *Registry) RecheckAll(ctx context.Context, timeout time.Duration) error 
 	return r.check(ctx, timeout, checkAll)
 }
 
+// CheckBudgeter is implemented by a connector whose self-check sends more
+// requests as it gets more targets (gateway#33). The registry bounds its
+// Check by CheckTimeout(timeout) instead of timeout. The result is never
+// below timeout.
+type CheckBudgeter interface {
+	CheckTimeout(base time.Duration) time.Duration
+}
+
 type checkMode int
 
 const (
@@ -553,7 +561,13 @@ func (r *Registry) check(ctx context.Context, timeout time.Duration, mode checkM
 			over = fmt.Errorf("%w: connector %q", ErrOverPrivileged, n)
 			continue
 		}
-		cctx, cancel := context.WithTimeout(ctx, timeout)
+		ct := timeout
+		if b, ok := r.byName[n].(CheckBudgeter); ok {
+			if bt := b.CheckTimeout(timeout); bt > ct {
+				ct = bt
+			}
+		}
+		cctx, cancel := context.WithTimeout(ctx, ct)
 		cerr := r.byName[n].Check(cctx)
 		st := healthFor(cerr)
 		cancel()

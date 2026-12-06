@@ -522,12 +522,11 @@ func (c *Connector) checkBoundDiscovered(ctx context.Context) error {
 	if !c.disc.enabled {
 		return nil
 	}
-	for _, t := range c.boundDiscovered() {
-		if err := c.proveDiscovered(ctx, t.TargetID, DiscoveredApp{Project: t.AppProject, Namespace: t.Namespace, Name: t.Name}); err != nil {
-			return err
-		}
-	}
-	return nil
+	bound := c.boundDiscovered()
+	return proveEach(ctx, len(bound), func(ctx context.Context, i int) error {
+		t := bound[i]
+		return c.proveDiscovered(ctx, t.TargetID, DiscoveredApp{Project: t.AppProject, Namespace: t.Namespace, Name: t.Name})
+	})
 }
 
 // observeDiscovered is Observe for a discovered target (ADR 0002 C7):

@@ -172,7 +172,9 @@ func releaseFactories(cfg Config, f connectors.Factories) connectors.Factories {
 	return out
 }
 
-// selfCheckTimeout bounds each connector self-check at boot.
+// selfCheckTimeout bounds each connector self-check at boot. A connector
+// whose check grows with its targets extends it through
+// connectors.CheckBudgeter (gateway#33).
 const selfCheckTimeout = 10 * time.Second
 
 // maxCatalogBytes is the E3 body cap (runtime design 6.5). A local

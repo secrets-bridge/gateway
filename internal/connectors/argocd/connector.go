@@ -157,6 +157,8 @@ func (c *Connector) identityOf(id string) string {
 //     (<project>/<app>, and <project>/<app-namespace>/<app> for an
 //     Application outside the Argo CD namespace). A target not read yet
 //     is probed by Observe before its first observation is returned.
+//     Targets are probed probeConcurrency at a time, each target's
+//     probes in order (gateway#33).
 //  6. With discovery on, the same per-target probe (DiscoveredProbes)
 //     for every bound discovered target: in the control plane's bound
 //     list, or tasked in the last 24 hours (ADR 0002 C2).
@@ -206,10 +208,10 @@ func (c *Connector) Check(ctx context.Context) error {
 	}
 	c.mu.Unlock()
 	sort.Strings(ids)
-	for _, id := range ids {
-		if err := c.proveTarget(ctx, id, true); err != nil {
-			return err
-		}
+	if err := proveEach(ctx, len(ids), func(ctx context.Context, i int) error {
+		return c.proveTarget(ctx, ids[i], true)
+	}); err != nil {
+		return err
 	}
 	if err := c.checkBoundDiscovered(ctx); err != nil {
 		return err

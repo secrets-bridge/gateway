@@ -31,6 +31,16 @@
       "type": "array",
       "maxItems": 64,
       "items": {"$ref": "#/$defs/connector"}
+    },
+    "transport": {
+      "description": "The TLS the replica negotiated with the control plane on its latest response (skills#125, api#359). Any contract version. Self-reported, display only. tls_version is \"1.2\", \"1.3\" or \"unknown\"; key_exchange is an IANA TLS Supported Groups name (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, x25519, secp256r1, secp384r1, secp521r1) or \"unknown\". Both are tokens, not a closed enum, so a newer gateway can name a group an older control plane does not know; the control plane stores such a value as \"unknown\".",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tls_version", "key_exchange"],
+      "properties": {
+        "tls_version": {"type": "string", "pattern": "^[0-9a-z.]{1,8}$"},
+        "key_exchange": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"}
+      }
     }
   },
   "if": {"required": ["bound_targets_version"]},

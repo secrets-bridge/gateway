@@ -85,6 +85,8 @@ type Client struct {
 	secret    func() string
 	userAgent string
 	now       func() time.Time
+	// recorder supplies the heartbeat's transport report (api#359).
+	recorder *Recorder
 }
 
 // Format prints the gateway id and a redacted secret under every verb,
@@ -476,6 +478,9 @@ type HeartbeatRequest struct {
 	// one, so it is a pointer.
 	BoundTargetsVersion *string           `json:"bound_targets_version,omitempty"`
 	Connectors          []ConnectorHealth `json:"connectors,omitempty"`
+	// Transport is the TLS of the latest control-plane response
+	// (api#359). Heartbeat fills it from the recorder when unset.
+	Transport *Transport `json:"transport,omitempty"`
 }
 
 // DiscoveryLease is one discovery lease granted by an E2 response.
@@ -524,6 +529,9 @@ type HeartbeatResponse struct {
 
 // Heartbeat reports liveness (E2).
 func (c *Client) Heartbeat(ctx context.Context, req HeartbeatRequest) (*HeartbeatResponse, error) {
+	if req.Transport == nil {
+		req.Transport = c.recorder.Last()
+	}
 	var out HeartbeatResponse
 	r, err := c.postJSONLimit(ctx, call{op: "heartbeat", method: http.MethodPost, path: c.gatewayPath("heartbeat"), maxBody: maxLargeRequest, auth: true},
 		req, &out, maxHeartbeatResponse, http.StatusOK)
@@ -835,4 +843,10 @@ func (c *Client) GetSnapshot(ctx context.Context, connectorID string) (*contract
 		return nil, fmt.Errorf("client: snapshot: %w", ErrInvalidResponse)
 	}
 	return snap, nil
+}
+
+// WithRecorder makes heartbeats report the TLS rec last saw (api#359).
+func (c *Client) WithRecorder(rec *Recorder) *Client {
+	c.recorder = rec
+	return c
 }

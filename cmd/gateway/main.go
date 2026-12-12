@@ -252,9 +252,14 @@ func setup(cfg Config, getenv func(string) (string, bool), logger *slog.Logger, 
 		logger.Warn("SB_INSECURE_TRANSPORT=true: plaintext to the control plane; do not use in production",
 			"endpoint", redactEndpoint(endpoint.String()))
 	}
-	httpClient, err := buildHTTPClient(cfg)
+	registerer, _ := gatherer.(prometheus.Registerer)
+	recorder := client.NewRecorder(registerer)
+	httpClient, err := buildHTTPClient(cfg, recorder)
 	if err != nil {
 		return nil, fmt.Errorf("transport: %w", err)
+	}
+	if cfg.RequirePQTLS {
+		logger.Info("SB_REQUIRE_PQ_TLS=true: only TLS 1.3 with X25519MLKEM768 to the control plane")
 	}
 
 	id, src, err := identity.Load(getenv, cfg.IdentityFile)
@@ -317,6 +322,9 @@ func setup(cfg Config, getenv func(string) (string, bool), logger *slog.Logger, 
 
 	version := gatewayVersion()
 	cp, err := client.New(endpoint, httpClient, id, version)
+	if err == nil {
+		cp = cp.WithRecorder(recorder)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +340,6 @@ func setup(cfg Config, getenv func(string) (string, bool), logger *slog.Logger, 
 		return nil, err
 	}
 
-	registerer, _ := gatherer.(prometheus.Registerer)
 	cpl := newLoop(loopDeps{
 		Endpoint:   endpoint,
 		HTTPClient: httpClient,

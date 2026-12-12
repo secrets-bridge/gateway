@@ -148,7 +148,7 @@ func TestBuildHTTPClient_HitsTLSServerWithPinnedCA(t *testing.T) {
 		// SNI / verification host.
 		TLSServerName: "example.com",
 	}
-	hc, err := buildHTTPClient(cfg)
+	hc, err := buildHTTPClient(cfg, nil)
 	if err != nil {
 		t.Fatalf("buildHTTPClient: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestBuildHTTPClient_WrongCA_FailsHandshake(t *testing.T) {
 		CAFile:        caPath,
 		TLSServerName: "example.com",
 	}
-	hc, err := buildHTTPClient(cfg)
+	hc, err := buildHTTPClient(cfg, nil)
 	if err != nil {
 		t.Fatalf("buildHTTPClient: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestBuildHTTPClient_RefusesRedirects(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	hc, err := buildHTTPClient(Config{CPEndpoint: srv.URL, InsecureTransport: true})
+	hc, err := buildHTTPClient(Config{CPEndpoint: srv.URL, InsecureTransport: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

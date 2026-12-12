@@ -14,7 +14,7 @@ import (
 // never uses a proxy (HTTP_PROXY and HTTPS_PROXY are ignored, so the
 // gateway secret cannot reach a proxy, even in clear under the dev
 // http flag), never follows redirects, and times out after 30s.
-func NewHTTPClient(tlsCfg *tls.Config) *http.Client {
+func NewHTTPClient(tlsCfg *tls.Config, opts ...HTTPOption) *http.Client {
 	transport := &http.Transport{
 		Proxy:                 nil,
 		TLSClientConfig:       tlsCfg,
@@ -22,9 +22,17 @@ func NewHTTPClient(tlsCfg *tls.Config) *http.Client {
 		IdleConnTimeout:       60 * time.Second,
 		MaxIdleConns:          16,
 	}
+	var rt http.RoundTripper = transport
+	if len(opts) > 0 {
+		ot := &observingTransport{next: transport}
+		for _, o := range opts {
+			o(ot)
+		}
+		rt = ot
+	}
 	return &http.Client{
 		Timeout:       30 * time.Second,
-		Transport:     transport,
+		Transport:     rt,
 		CheckRedirect: refuseRedirect,
 	}
 }

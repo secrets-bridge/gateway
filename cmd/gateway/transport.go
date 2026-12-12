@@ -59,13 +59,16 @@ func validateEndpoint(endpoint string, insecure bool) (*url.URL, error) {
 // optional SNI override. For http:// (dev mode) we still build the
 // same client, just without TLS — the transport is plain. The client
 // never follows redirects.
-func buildHTTPClient(cfg Config) (*http.Client, error) {
+func buildHTTPClient(cfg Config, rec *client.Recorder) (*http.Client, error) {
+	if cfg.RequirePQTLS && cfg.InsecureTransport {
+		return nil, errors.New("SB_REQUIRE_PQ_TLS and SB_INSECURE_TRANSPORT contradict each other: strict post-quantum TLS needs https://")
+	}
 	tlsCfg, err := buildTLSConfig(cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	return client.NewHTTPClient(tlsCfg), nil
+	return client.NewHTTPClient(tlsCfg, client.WithPostQuantum(cfg.RequirePQTLS, rec)), nil
 }
 
 // buildTLSConfig returns the *tls.Config to install on the HTTP
@@ -82,6 +85,13 @@ func buildHTTPClient(cfg Config) (*http.Client, error) {
 func buildTLSConfig(cfg Config) (*tls.Config, error) {
 	tlsCfg := &tls.Config{
 		MinVersion: tls.VersionTLS12,
+		// Set explicitly so a GODEBUG can't silently drop the hybrid
+		// post-quantum group (skills#125).
+		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.CurveP256},
+	}
+	if cfg.RequirePQTLS {
+		tlsCfg.MinVersion = tls.VersionTLS13
+		tlsCfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
 	}
 	if cfg.TLSServerName != "" {
 		tlsCfg.ServerName = cfg.TLSServerName

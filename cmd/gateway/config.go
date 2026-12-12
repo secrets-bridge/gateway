@@ -19,6 +19,9 @@ type Config struct {
 	InsecureTransport bool
 	CAFile            string
 	TLSServerName     string
+	// RequirePQTLS is strict mode (SB_REQUIRE_PQ_TLS, skills#125): only
+	// TLS 1.3 with X25519MLKEM768 to the control plane.
+	RequirePQTLS bool
 
 	// IdentityFile is read when SB_GATEWAY_ID and SB_GATEWAY_SECRET are
 	// unset. The id and secret themselves are read by internal/identity
@@ -84,6 +87,7 @@ func parseConfig(args []string, getenv func(string) (string, bool), stderr io.Wr
 		InsecureTransport:  e.boolean("SB_INSECURE_TRANSPORT", false),
 		CAFile:             e.str("SB_CP_CA_FILE", ""),
 		TLSServerName:      e.str("SB_CP_TLS_SERVER_NAME", ""),
+		RequirePQTLS:       e.boolean("SB_REQUIRE_PQ_TLS", false),
 		IdentityFile:       e.str("SB_GATEWAY_IDENTITY_FILE", defaultIdentityFile),
 		SnapshotKeyFile:    e.str(envSnapshotKeyFile, defaultSnapshotKeyFile),
 		LocalAddr:          e.str("SB_GATEWAY_LOCAL_ADDR", defaultLocalAddr),
@@ -111,6 +115,7 @@ func parseConfig(args []string, getenv func(string) (string, bool), stderr io.Wr
 	fs.BoolVar(&cfg.InsecureTransport, "insecure-transport", cfg.InsecureTransport, "allow plain http:// to the control plane, DEV ONLY (also SB_INSECURE_TRANSPORT)")
 	fs.StringVar(&cfg.CAFile, "cp-ca-file", cfg.CAFile, "PEM bundle that replaces the system roots for the control plane (also SB_CP_CA_FILE)")
 	fs.StringVar(&cfg.TLSServerName, "cp-tls-server-name", cfg.TLSServerName, "TLS server name override for the control plane (also SB_CP_TLS_SERVER_NAME)")
+	fs.BoolVar(&cfg.RequirePQTLS, "require-pq-tls", cfg.RequirePQTLS, "require TLS 1.3 with the X25519MLKEM768 post-quantum key exchange to the control plane (also SB_REQUIRE_PQ_TLS)")
 	fs.StringVar(&cfg.IdentityFile, "identity-file", cfg.IdentityFile, "JSON {gateway_id, gateway_secret}, mode 0400, 0600 or 0440 (no other bits, no group write); ignored when SB_GATEWAY_ID and SB_GATEWAY_SECRET are set (also SB_GATEWAY_IDENTITY_FILE)")
 	fs.StringVar(&cfg.SnapshotKeyFile, "snapshot-key-file", cfg.SnapshotKeyFile, "snapshot_key file from the identity Secret (base64 of 32 bytes, mode 0400, 0600 or 0440); read only when a connector has discovery on (also "+envSnapshotKeyFile+")")
 	fs.StringVar(&cfg.LocalAddr, "local-addr", cfg.LocalAddr, "loopback address for /healthz /readyz /metrics (also SB_GATEWAY_LOCAL_ADDR)")
